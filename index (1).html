@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Block Blast Clone</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #121212;
+            color: white;
+            font-family: sans-serif;
+        }
+
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(8, 40px);
+            grid-template-rows: repeat(8, 40px);
+            gap: 4px;
+            background-color: #333;
+            padding: 8px;
+            border-radius: 8px;
+        }
+
+        .cell {
+            width: 40px;
+            height: 40px;
+            background-color: #444;
+            border-radius: 4px;
+        }
+
+        .cell.filled { background-color: #4a90e2; border: 1px solid #fff; }
+
+        #pieces-container {
+            display: flex;
+            gap: 20px;
+            height: 120px;
+        }
+
+        .piece-preview {
+            display: grid;
+            gap: 2px;
+            cursor: pointer;
+            padding: 10px;
+            border: 2px solid transparent;
+        }
+
+        .piece-preview.selected {
+            border-color: yellow;
+            background-color: #222;
+        }
+
+        .p-cell { width: 20px; height: 20px; border-radius: 2px; }
+        .p-filled { background-color: #f39c12; }
+        
+        #score { font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="score">Pontos: 0</div>
+        <div id="grid"></div>
+        <div id="pieces-container"></div>
+        <p>Selecione uma peça e clique no tabuleiro!</p>
+    </div>
+
+<script>
+    const GRID_SIZE = 8;
+    const gridElement = document.getElementById('grid');
+    const piecesContainer = document.getElementById('pieces-container');
+    const scoreElement = document.getElementById('score');
+    
+    let grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(0));
+    let score = 0;
+    let selectedPiece = null;
+    let selectedPieceIndex = null;
+
+    const PIECES = [
+        [[1, 1], [1, 1]], // Quadrado
+        [[1, 1, 1, 1]],    // Linha
+        [[1, 1, 1], [0, 1, 0]], // T
+        [[1, 1, 0], [0, 1, 1]], // Z
+        [[1, 0], [1, 0], [1, 1]] // L
+    ];
+
+    let currentPieces = [];
+
+    // Inicializa o tabuleiro
+    function createGrid() {
+        gridElement.innerHTML = '';
+        for (let r = 0; r < GRID_SIZE; r++) {
+            for (let c = 0; c < GRID_SIZE; c++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                if (grid[r][c]) cell.classList.add('filled');
+                cell.onclick = () => placePiece(r, c);
+                gridElement.appendChild(cell);
+            }
+        }
+    }
+
+    function generatePieces() {
+        piecesContainer.innerHTML = '';
+        currentPieces = [];
+        for (let i = 0; i < 3; i++) {
+            const piece = PIECES[Math.floor(Math.random() * PIECES.length)];
+            currentPieces.push(piece);
+            renderPiecePreview(piece, i);
+        }
+    }
+
+    function renderPiecePreview(piece, index) {
+        const container = document.createElement('div');
+        container.classList.add('piece-preview');
+        container.style.gridTemplateColumns = `repeat(${piece[0].length}, 20px)`;
+        
+        piece.forEach(row => {
+            row.forEach(cell => {
+                const pCell = document.createElement('div');
+                pCell.classList.add('p-cell');
+                if (cell) pCell.classList.add('p-filled');
+                container.appendChild(pCell);
+            });
+        });
+
+        container.onclick = () => {
+            document.querySelectorAll('.piece-preview').forEach(p => p.classList.remove('selected'));
+            container.classList.add('selected');
+            selectedPiece = piece;
+            selectedPieceIndex = index;
+        };
+        piecesContainer.appendChild(container);
+    }
+
+    function placePiece(row, col) {
+        if (!selectedPiece) return;
+
+        // Verificar se cabe
+        for (let r = 0; r < selectedPiece.length; r++) {
+            for (let c = 0; c < selectedPiece[r].length; c++) {
+                if (selectedPiece[r][c]) {
+                    if (row + r >= GRID_SIZE || col + c >= GRID_SIZE || grid[row + r][col + c]) {
+                        alert("Não cabe aqui!");
+                        return;
+                    }
+                }
+            }
+        }
+
+        // Colocar peça
+        for (let r = 0; r < selectedPiece.length; r++) {
+            for (let c = 0; c < selectedPiece[r].length; c++) {
+                if (selectedPiece[r][c]) {
+                    grid[row + r][col + c] = 1;
+                }
+            }
+        }
+
+        score += 10;
+        selectedPiece = null;
+        document.getElementsByClassName('piece-preview')[selectedPieceIndex].style.visibility = 'hidden';
+        
+        checkLines();
+        createGrid();
+        checkNewRound();
+    }
+
+    function checkLines() {
+        let linesToRemove = [];
+        // Checar linhas
+        for (let r = 0; r < GRID_SIZE; r++) {
+            if (grid[r].every(cell => cell === 1)) {
+                linesToRemove.push({type: 'row', index: r});
+            }
+        }
+        // Checar colunas
+        for (let c = 0; c < GRID_SIZE; c++) {
+            let colFilled = true;
+            for (let r = 0; r < GRID_SIZE; r++) {
+                if (grid[r][c] === 0) colFilled = false;
+            }
+            if (colFilled) linesToRemove.push({type: 'col', index: c});
+        }
+
+        linesToRemove.forEach(line => {
+            if (line.type === 'row') {
+                grid[line.index] = Array(GRID_SIZE).fill(0);
+            } else {
+                for (let r = 0; r < GRID_SIZE; r++) grid[r][line.index] = 0;
+            }
+            score += 100;
+        });
+        scoreElement.innerText = `Pontos: ${score}`;
+    }
+
+    function checkNewRound() {
+        const previews = Array.from(document.querySelectorAll('.piece-preview'));
+        if (previews.every(p => p.style.visibility === 'hidden')) {
+            generatePieces();
+        }
+    }
+
+    createGrid();
+    generatePieces();
+</script>
+</body>
+</html>
